@@ -1,18 +1,17 @@
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, HTTPException
 import stripe
+import os
 
 app = FastAPI()
 
-# TEST keys (vervangen we straks)
-stripe.api_key = "sk_test_REPLACE_ME"
-endpoint_secret = "whsec_REPLACE_ME"
+endpoint_secret = os.getenv("STRIPE_WEBHOOK_SECRET")
 
 @app.get("/")
-def home():
-    return {"status": "webhook running"}
+def root():
+    return {"status": "running"}
 
 @app.post("/webhook")
-async def webhook(request: Request):
+async def stripe_webhook(request: Request):
     payload = await request.body()
     sig_header = request.headers.get("stripe-signature")
 
@@ -21,18 +20,10 @@ async def webhook(request: Request):
             payload, sig_header, endpoint_secret
         )
     except Exception as e:
-        return {"error": str(e)}
+        raise HTTPException(status_code=400, detail=str(e))
 
     if event["type"] == "checkout.session.completed":
         session = event["data"]["object"]
+        print("💰 BETALING ONTVANGEN:", session)
 
-        email = session.get("customer_details", {}).get("email")
-
-        print(f"BETALING GELUKT VAN: {email}")
-
-        # HIER KOMT LATER:
-        # rapport genereren
-        # email sturen
-        # Snowflake update
-
-    return {"status": "ok"}
+    return {"status": "success"}
